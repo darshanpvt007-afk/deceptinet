@@ -1,0 +1,26 @@
+\begin{table*}[t]
+\centering
+\caption{Section 13 Component Ablation Study and Early-Classification Horizon ($k \in \{3, 5, 10\}$) Sensitivity Across 5 Fixed Seeds (Mean $\pm$ 95\% $t$-CI).}
+\label{tab:ablations}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r r r r c}
+\toprule
+\textbf{Variant} & \textbf{Reward} & \textbf{Cmds} & \textbf{Uniq.\ MITRE} & \textbf{Detect.} & \textbf{Att.\ Viol./Ep} & \textbf{Unbl.\ Viol./Ep} & \textbf{Wilcoxon $p$} \\
+\midrule
+\multicolumn{8}{l}{\textit{Panel A: Neuro-Symbolic Component Ablations}} \\
+\textbf{Full\_DeceptiNet} & $20.27 \pm 1.66$ & $17.37 \pm 1.10$ & $2.73 \pm 0.08$ & $0.159 \pm 0.040$ & 0.015 & 0.000 & -- \\
+Ablation\_No\_Profiling & $14.35 \pm 2.69$ & $11.72 \pm 2.63$ & $2.27 \pm 0.21$ & $0.168 \pm 0.067$ & 0.007 & 0.000 & 0.0625 \\
+Ablation\_No\_Minimax & $16.14 \pm 4.69$ & $14.85 \pm 1.82$ & $2.57 \pm 0.16$ & $0.192 \pm 0.034$ & 0.025 & 0.000 & 0.0625 \\
+Ablation\_No\_Shield & $-3.60 \pm 1.60$ & $6.32 \pm 0.86$ & $1.79 \pm 0.22$ & $0.250 \pm 0.012$ & 0.118 & 0.118 & 0.0625 \\
+Ablation\_Soft\_Penalty\_Only & $-3.60 \pm 1.60$ & $6.32 \pm 0.86$ & $1.79 \pm 0.22$ & $0.250 \pm 0.012$ & 0.118 & 0.118 & 0.0625 \\
+Ablation\_No\_RL\_MinimaxOnly & $22.87 \pm 1.15$ & $19.87 \pm 0.75$ & $2.82 \pm 0.07$ & $0.166 \pm 0.032$ & 0.018 & 0.000 & 0.0625 \\
+\midrule
+\multicolumn{8}{l}{\textit{Panel B: Early-Classification Prefix Sensitivity ($k=3, 5, 10$ via Empirical CO3 Error Rates)}} \\
+\textbf{Full\_DeceptiNet} & $20.27 \pm 1.66$ & $17.37 \pm 1.10$ & $2.73 \pm 0.08$ & $0.159 \pm 0.040$ & 0.015 & 0.000 & -- \\
+Ablation\_Vary\_k10 (noise=0.0093) & $20.42 \pm 2.21$ & $17.02 \pm 1.03$ & $2.77 \pm 0.05$ & $0.152 \pm 0.022$ & 0.011 & 0.000 & 0.6250 \\
+Ablation\_Vary\_k5 (noise=0.0117) & $17.51 \pm 6.00$ & $16.32 \pm 1.46$ & $2.74 \pm 0.10$ & $0.160 \pm 0.021$ & 0.032 & 0.000 & 0.4375 \\
+Ablation\_Vary\_k3 (noise=0.0631) & $18.98 \pm 2.10$ & $15.27 \pm 1.66$ & $2.64 \pm 0.17$ & $0.137 \pm 0.017$ & 0.007 & 0.000 & 0.0625 \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,0 +1,7 @@
+cluster_id,cluster_label,session_count,session_share,outlier_rate,num_login_attempts,failed_login_ratio,login_succeeded_int,num_commands,num_distinct_commands,duration_sec,mean_inter_command_sec,cmd_recon_count,cmd_download_count,cmd_execute_count,cmd_persistence_count,cmd_cleanup_count,has_download_cmd,has_execute_cmd,num_file_downloads,num_outbound_requests,is_ssh,is_telnet
+0,C0_recon_scanner,372,0.1742,0.043,3.1156,0.5514,1.0,7.5269,6.2231,6.8335,0.5684,7.0645,0.0,0.0,0.0027,0.0,0.0,0.0,0.0,0.0,0.7984,0.2016
+1,C1_persistence_actor,377,0.1765,0.0424,1.9178,0.359,1.0,11.2308,8.3554,15.6726,1.1573,1.8302,0.0,0.0,5.1406,4.7666,0.0,0.0,0.0,0.4801,0.9655,0.0345
+2,C2_auth_prober,246,0.1152,0.0041,0.7073,0.0163,0.6911,0.0041,0.0041,20.2978,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0081,1.0,0.0
+3,C3_malware_dropper,407,0.1905,0.0663,1.855,0.3309,1.0,8.4791,6.8796,13.1429,0.9461,1.4595,2.1744,2.3243,0.0,0.4128,0.9877,0.8624,0.9238,0.4447,0.7469,0.2531
+4,C4_manual_explorer,355,0.1662,0.093,1.9859,0.3906,1.0,11.107,8.6676,115.3382,5.8284,9.1944,0.0,0.0056,1.2366,0.0282,0.0,0.0028,0.0,1.738,0.9268,0.0732
+5,C5_brute_forcer,379,0.1774,0.0449,10.1768,0.9951,0.0528,0.0317,0.0264,3.1192,0.0015,0.0185,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0422,0.8417,0.1583

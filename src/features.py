@@ -177,6 +177,128 @@ def parse_commands_json(value: object) -> list[str]:
     return []
 
 
+def parse_timestamps_json(value: object) -> list[float]:
+    """Safely decode command_timestamps_json into a list of relative floats."""
+    if isinstance(value, list):
+        return [float(x) for x in value if x is not None]
+    if not isinstance(value, str) or not value.strip():
+        return []
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        return []
+    if isinstance(parsed, list):
+        out: list[float] = []
+        for x in parsed:
+            if x is not None:
+                try:
+                    out.append(float(x))
+                except (TypeError, ValueError):
+                    pass
+        return out
+    return []
+
+
+PREFIX_NUMERIC_COLUMNS: list[str] = [
+    "num_login_attempts",
+    "failed_login_ratio",
+    "distinct_usernames",
+    "login_succeeded_int",
+    "is_ssh",
+    "is_telnet",
+    "src_port_filled",
+    "prefix_num_commands",
+    "prefix_num_distinct_commands",
+    "prefix_unique_command_ratio",
+    "prefix_elapsed_sec",
+    "prefix_mean_inter_command_sec",
+    "prefix_cmd_recon_count",
+    "prefix_cmd_download_count",
+    "prefix_cmd_execute_count",
+    "prefix_cmd_persistence_count",
+    "prefix_cmd_cleanup_count",
+    "prefix_unique_cmd_categories",
+    "prefix_has_download_cmd",
+    "prefix_has_execute_cmd",
+    "prefix_has_download_or_execute",
+    "prefix_avg_cmd_length",
+]
+
+
+def extract_prefix_features(sessions_df: pd.DataFrame, k: int) -> pd.DataFrame:
+    """Extract strictly leak-free features observable from only the first k commands.
+
+    Uses only pre-command connection/auth indicators plus commands[:k] and
+    command_timestamps[:k]. Never reads full session duration, commands beyond k,
+    or post-k file downloads.
+    """
+    if k < 1:
+        raise ValueError(f"k must be >= 1, got {k}")
+
+    rows: list[dict] = []
+    has_ts_col = "command_timestamps_json" in sessions_df.columns
+
+    for _, row in sessions_df.iterrows():
+        cmds = parse_commands_json(row.get("commands_json", "[]"))[:k]
+        ts_list = parse_timestamps_json(row.get("command_timestamps_json", "[]"))[: len(cmds)] if has_ts_col else []
+
+        summary = summarize_commands(cmds)
+        n_cmds = len(cmds)
+        n_dist = len(set(cmds))
+        uniq_ratio = (n_dist / n_cmds) if n_cmds > 0 else 0.0
+
+        if len(ts_list) >= 2:
+            deltas = [max(0.0, ts_list[i] - ts_list[i - 1]) for i in range(1, len(ts_list))]
+            mean_ic = sum(deltas) / len(deltas)
+            elapsed = max(0.0, ts_list[-1])
+        elif len(ts_list) == 1:
+            mean_ic = 0.0
+            elapsed = max(0.0, ts_list[0])
+        else:
+            mean_ic = 0.0
+            elapsed = 0.0
+
+        avg_len = (sum(len(c) for c in cmds) / n_cmds) if n_cmds > 0 else 0.0
+
+        proto = str(row.get("protocol", "")).strip().lower()
+        login_attempts = float(row.get("num_login_attempts", 0.0) or 0.0)
+        failed_ratio = float(row.get("failed_login_ratio", 0.0) or 0.0)
+        distinct_users = float(row.get("distinct_usernames", 0.0) or 0.0)
+        login_ok = int(bool(row.get("login_succeeded", False)))
+        raw_port = row.get("src_port", 0.0)
+        src_port = 0.0 if pd.isna(raw_port) else float(raw_port)
+
+        rows.append(
+            {
+                "num_login_attempts": login_attempts,
+                "failed_login_ratio": failed_ratio,
+                "distinct_usernames": distinct_users,
+                "login_succeeded_int": login_ok,
+                "is_ssh": int(proto == "ssh"),
+                "is_telnet": int(proto == "telnet"),
+                "src_port_filled": src_port,
+                "prefix_num_commands": n_cmds,
+                "prefix_num_distinct_commands": n_dist,
+                "prefix_unique_command_ratio": uniq_ratio,
+                "prefix_elapsed_sec": elapsed,
+                "prefix_mean_inter_command_sec": mean_ic,
+                "prefix_cmd_recon_count": summary["cmd_recon_count"],
+                "prefix_cmd_download_count": summary["cmd_download_count"],
+                "prefix_cmd_execute_count": summary["cmd_execute_count"],
+                "prefix_cmd_persistence_count": summary["cmd_persistence_count"],
+                "prefix_cmd_cleanup_count": summary["cmd_cleanup_count"],
+                "prefix_unique_cmd_categories": summary["unique_cmd_categories"],
+                "prefix_has_download_cmd": summary["has_download_cmd"],
+                "prefix_has_execute_cmd": summary["has_execute_cmd"],
+                "prefix_has_download_or_execute": summary["has_download_or_execute"],
+                "prefix_avg_cmd_length": avg_len,
+                "prefix_text": " ; ".join(cmds) if cmds else "__no_commands__",
+            }
+        )
+
+    return pd.DataFrame(rows, index=sessions_df.index)
+
+
 def extract_session_features(sessions_df: pd.DataFrame) -> pd.DataFrame:
     """Build the Stage 2 feature table (one row per session) from a Stage 1 session table."""
     df = sessions_df.copy()

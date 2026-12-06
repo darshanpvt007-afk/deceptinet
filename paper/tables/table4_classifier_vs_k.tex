@@ -1,0 +1,26 @@
+\begin{table*}[t]
+\centering
+\caption{CO3 Early-Session Classification Performance Across First-$k$ Command Prefixes ($k \in \{3, 5, 10\}$) Using Strictly Leak-Free Prefix Features.}
+\label{tab:classifier_vs_k}
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{c l cc cc cc}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{Hybrid Type (6-class)}} & \multicolumn{2}{c}{\textbf{Hybrid Skill (3-class)}} & \multicolumn{2}{c}{\textbf{Real CyberLab Only}} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
+\textbf{$k$} & \textbf{Model} & \textbf{Acc.} & \textbf{Macro-F1} & \textbf{Acc.} & \textbf{Macro-F1} & \textbf{Acc.} & \textbf{Macro-F1} \\
+\midrule
+3 & CART & 0.9369 & 0.9398 & 0.6565 & 0.6382 & 0.9917 & 0.8171 \\
+3 & Naive Bayes & 0.8598 & 0.8735 & 0.6706 & 0.6356 & 0.9917 & 0.8171 \\
+3 & MLP & 0.9322 & 0.9359 & 0.7243 & 0.7096 & 0.9914 & 0.8057 \\
+\midrule
+5 & CART & 0.9836 & 0.9826 & 0.7150 & 0.7024 & 0.9920 & 0.8323 \\
+5 & Naive Bayes & 0.9883 & 0.9875 & 0.7383 & 0.7156 & 0.9917 & 0.8250 \\
+5 & MLP & 0.9860 & 0.9855 & 0.7407 & 0.7204 & 0.9914 & 0.7981 \\
+\midrule
+10 & CART & 0.9907 & 0.9897 & 0.6752 & 0.6569 & 0.9917 & 0.8171 \\
+10 & Naive Bayes & 0.9883 & 0.9875 & 0.7383 & 0.7151 & 0.9917 & 0.8171 \\
+10 & MLP & 0.9860 & 0.9854 & 0.7430 & 0.7235 & 0.9910 & 0.8119 \\
+\bottomrule
+\end{tabular}
+\end{table*}

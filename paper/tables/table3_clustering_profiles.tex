@@ -1,0 +1,24 @@
+\begin{table*}[t]
+\centering
+\caption{Unsupervised CO4 Attacker Profiling Summary: Real CyberLab Two-Day Slice ($N=15{,}625$, $K=2$, Sil.$=0.9469$, DB$=0.8318$, K-Means/GMM ARI$=0.9941$) and Hybrid CyberLab-Calibrated Dataset ($N=2{,}136$, $K=6$, Sil.$=0.4715$, DB$=0.8606$).}
+\label{tab:clustering}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r r r r r r r r}
+\toprule
+\textbf{Cluster} & \textbf{Sess.} & \textbf{Share} & \textbf{Logins} & \textbf{Cmds} & \textbf{Dur.(s)} & \textbf{Recon} & \textbf{DL} & \textbf{Exec} & \textbf{Pers.} & \textbf{Outb.} \\
+\midrule
+\multicolumn{11}{l}{\textit{Panel A: Real CyberLab Slice (2019-05-18 \& 2019-05-19; $N=15,625$, DBSCAN outliers=12)}} \\
+C0\_auth\_prober & 15,540 & 99.46\% & 0.94 & 0.00 & 79.2 & 0.00 & 0.00 & 0.00 & 0.00 & 0.77 \\
+C1\_malware\_dropper & 85 & 0.54\% & 1.01 & 8.60 & 24.4 & 0.54 & 0.67 & 0.06 & 1.25 & 0.01 \\
+\midrule
+\multicolumn{11}{l}{\textit{Panel B: Hybrid Calibrated Dataset (336 real CyberLab incl. 86 interactive + 1,800 calibrated; $N=2,136$, $K=6$)}} \\
+C0\_recon\_scanner & 372 & 17.42\% & 3.12 & 7.53 & 6.8 & 7.06 & 0.00 & 0.00 & 0.00 & 0.00 \\
+C1\_persistence\_actor & 377 & 17.65\% & 1.92 & 11.23 & 15.7 & 1.83 & 0.00 & 0.00 & 5.14 & 0.48 \\
+C2\_auth\_prober & 246 & 11.52\% & 0.71 & 0.00 & 20.3 & 0.00 & 0.00 & 0.00 & 0.00 & 0.01 \\
+C3\_malware\_dropper & 407 & 19.05\% & 1.85 & 8.48 & 13.1 & 1.46 & 2.17 & 2.32 & 0.00 & 0.44 \\
+C4\_manual\_explorer & 355 & 16.62\% & 1.99 & 11.11 & 115.3 & 9.19 & 0.00 & 0.01 & 1.24 & 1.74 \\
+C5\_brute\_forcer & 379 & 17.74\% & 10.18 & 0.03 & 3.1 & 0.02 & 0.00 & 0.00 & 0.00 & 0.04 \\
+\bottomrule
+\end{tabular}
+\end{table*}

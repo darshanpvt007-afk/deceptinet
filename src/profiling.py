@@ -87,9 +87,11 @@ def _describe_cluster(row: pd.Series, cluster_id: int) -> str:
 
     if dl_rate >= 0.35 or (exec_rate >= 0.5 and dl_rate >= 0.1):
         return f"C{cluster_id}_malware_dropper"
+    if mean_ic >= 2.5:
+        return f"C{cluster_id}_manual_explorer"
     if persist >= 1.0:
         return f"C{cluster_id}_persistence_actor"
-    if mean_ic >= 2.5 or num_cmds >= 8.0:
+    if num_cmds >= 8.0:
         return f"C{cluster_id}_manual_explorer"
     if recon >= 1.0:
         return f"C{cluster_id}_recon_scanner"

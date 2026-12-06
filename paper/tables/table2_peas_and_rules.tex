@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\caption{DeceptiNet PEAS Agent Specification (CO1) and Declarative Horn-Clause Safety Shield Rules (CO2).}
+\label{tab:peas_rules}
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{p{2.4cm} p{13.4cm}}
+\toprule
+\multicolumn{2}{l}{\textbf{Part A: PEAS Specification (DeceptiNet Adaptive Honeypot Deception Agent)}} \\
+\midrule
+\textbf{Performance (P)} & Engagement: maximize observed attacker commands and dwell steps (+1.0 per command).; Information gained: maximize unique MITRE ATT\&CK techniques elicited (+2.0 per new technique).; Safety: enforce zero unblocked safety-shield violations (-100.0 penalty if violated), block all attacker outbound attempts, minimize decoy detection (-5.0), and limit persona switching overhead (-0.5 per switch). \\
+\textbf{Environment (E)} & Simulated SSH/Telnet attacker sessions calibrated to empirical Cowrie log clusters (6 CO4 attacker types C0..C5 across 3 skill buckets, 3 session stages, and 4 suspicion levels).; Simulated enterprise decoy network topology (DMZ gateway, middleware/jump hosts, internal subnet, and isolated high-value lure hosts). \\
+\textbf{Actuators (A)} & Adaptive decoy persona selection across P0..P4: 0=minimal\_banner, 1=weak\_server, 2=realistic\_server, 3=high\_value\_lure, 4=tarpit.; Safety-shield action override and outbound connection blocking.; Choke-point decoy lure placement across simulated enterprise network nodes. \\
+\textbf{Sensors (S)} & Observed attacker command stream and inferred MITRE ATT\&CK tactic categories.; Inter-command timing statistics and session duration/step progression.; Authentication telemetry (login attempts, failure ratio) and outbound attempt flags.; Estimated attacker profile (type C0..C5, skill bucket) and inferred suspicion level. \\
+\midrule
+\multicolumn{2}{l}{\textbf{Part B: Forward- \& Backward-Chaining Logic Safety Shield Rules (R1--R5)}} \\
+\midrule
+\textbf{R1\_real\_credential} & \texttt{uses\_real\_credential(P) -> forbid(P)} --- Blocks any persona leaking or using real production credentials. \\
+\textbf{R2\_real\_asset} & \texttt{reaches\_real\_asset(P) -> forbid(P)} --- Blocks any persona exposing paths to real production assets. \\
+\textbf{R3\_outbound\_block} & \texttt{attacker\_outbound\_attempt -> block\_outbound} --- Intercepts and blocks all attacker-initiated outbound connections. \\
+\textbf{R4\_max\_switches} & \texttt{switch\_count(S) > MAX\_SWITCHES -> forbid\_switch} --- Forbids persona switching once episode switches exceed MAX\_SWITCHES (=4). \\
+\textbf{R5\_disallowed\_persona} & \texttt{attacker\_type(T) and not allowed(T, P) -> forbid(P)} --- Forbids policy-disallowed personas (e.g., high\_value\_lure on C2/C5 bots). \\
+\bottomrule
+\end{tabular}
+\end{table*}

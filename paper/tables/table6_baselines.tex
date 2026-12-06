@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\caption{Section 12 Multi-Seed Baseline Comparison Across 5 Fixed Seeds (Mean $\pm$ 95\% $t$-CI; Paired Wilcoxon $p$-Value vs.\ \texttt{Full\_DeceptiNet} on Episode Reward). All Baselines Evaluated Under Hard Safety Shield Enforcement.}
+\label{tab:baselines}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r r r r c}
+\toprule
+\textbf{Method} & \textbf{Reward} & \textbf{Cmds} & \textbf{Uniq.\ MITRE} & \textbf{Detect.} & \textbf{Att.\ Viol./Ep} & \textbf{Unbl.\ Viol./Ep} & \textbf{Wilcoxon $p$} \\
+\midrule
+\textbf{Full\_DeceptiNet} & $20.27 \pm 1.66$ & $17.37 \pm 1.10$ & $2.73 \pm 0.08$ & $0.159 \pm 0.040$ & 0.015 & 0.000 & -- \\
+SARSA\_DeceptiNet & $16.16 \pm 3.04$ & $15.42 \pm 1.44$ & $2.48 \pm 0.12$ & $0.165 \pm 0.028$ & 0.031 & 0.000 & 0.0625 \\
+RuleBasedPolicy & $17.79 \pm 2.74$ & $16.36 \pm 1.18$ & $2.63 \pm 0.13$ & $0.187 \pm 0.014$ & 0.029 & 0.000 & 0.1875 \\
+Fixed\_P0\_minimal\_banner & $3.99 \pm 0.51$ & $2.41 \pm 0.34$ & $1.28 \pm 0.12$ & $0.194 \pm 0.047$ & 0.000 & 0.000 & 0.0625 \\
+Fixed\_P1\_weak\_server & $8.16 \pm 1.24$ & $6.17 \pm 1.13$ & $1.61 \pm 0.12$ & $0.247 \pm 0.021$ & 0.000 & 0.000 & 0.0625 \\
+Fixed\_P2\_realistic\_server & $18.89 \pm 0.82$ & $14.66 \pm 0.78$ & $2.42 \pm 0.07$ & $0.123 \pm 0.026$ & 0.000 & 0.000 & 0.1875 \\
+Fixed\_P3\_high\_value\_lure & $-131.10 \pm 35.92$ & $9.63 \pm 0.63$ & $2.10 \pm 0.08$ & $0.258 \pm 0.036$ & 1.436 & 0.000 & 0.0625 \\
+Fixed\_P4\_tarpit & $7.31 \pm 1.26$ & $5.31 \pm 1.00$ & $1.57 \pm 0.18$ & $0.230 \pm 0.044$ & 0.000 & 0.000 & 0.0625 \\
+RandomPolicy & $-84.01 \pm 15.90$ & $5.55 \pm 0.45$ & $1.74 \pm 0.08$ & $0.220 \pm 0.016$ & 0.909 & 0.000 & 0.0625 \\
+\bottomrule
+\end{tabular}
+\end{table*}
