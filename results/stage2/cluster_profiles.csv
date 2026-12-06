@@ -1,0 +1,3 @@
+cluster_id,cluster_label,session_count,session_share,outlier_rate,num_login_attempts,failed_login_ratio,login_succeeded_int,num_commands,num_distinct_commands,duration_sec,mean_inter_command_sec,cmd_recon_count,cmd_download_count,cmd_execute_count,cmd_persistence_count,cmd_cleanup_count,has_download_cmd,has_execute_cmd,num_file_downloads,num_outbound_requests,is_ssh,is_telnet
+0,C0_auth_prober,15540,0.9946,0.0001,0.9353,0.0314,0.6698,0.0001,0.0001,79.2471,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.7723,1.0,0.0
+1,C1_malware_dropper,85,0.0054,0.1176,1.0118,0.0059,1.0,8.6,8.2,24.3925,0.0849,0.5412,0.6706,0.0588,1.2471,1.8824,0.6706,0.0471,0.6706,0.0118,1.0,0.0

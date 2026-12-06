@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deceptinet"
+version = "0.1.0"
+description = "DeceptiNet: A Neuro-Symbolic Reinforcement Learning Framework with Safety-Verified Persona Adaptation for Honeypot Deception"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scikit-learn>=1.3",
+    "matplotlib>=3.7",
+    "gymnasium>=0.29",
+    "networkx>=3.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+]
+rl = [
+    "stable-baselines3>=2.2",
+    "torch>=2.1",
+]
+logic = [
+    "pyDatalog>=0.17",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v"
