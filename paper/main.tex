@@ -1,0 +1,196 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\title{DeceptiNet: A Neuro-Symbolic Reinforcement Learning Framework with Safety-Verified Persona Adaptation for Honeypot Deception}
+
+\author{Darshan~et~al.%
+\thanks{Defensive cybersecurity research evaluated exclusively on public offline honeypot telemetry and simulation. No live honeypots are exposed to the internet and no offensive tools are implemented. Code and reproducible artifact scripts are available in the project repository.}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Static honeypots present fixed system fingerprints that experienced adversaries quickly recognize and abandon, limiting threat-intelligence collection. Existing reinforcement learning (RL) approaches adapt honeypot responses dynamically, yet typically treat heterogeneous adversaries uniformly, provide opaque action rationales, and offer no hard guarantee against unsafe actions such as leaking real credentials, exposing real assets, or permitting outbound pivoting. We present \textbf{DeceptiNet}, a defensive neuro-symbolic framework that unifies four complementary mechanisms: (1) unsupervised behavioral profiling via PCA, K-Means, DBSCAN, and Gaussian Mixture Models to discover attacker archetypes from Cowrie SSH/Telnet logs; (2) leak-free early-session classification (CART, Naive Bayes, and MLP) that predicts attacker type and skill from only the first $k \in \{3, 5, 10\}$ commands; (3) depth-limited Minimax lookahead with alpha-beta pruning to bias persona selection and A* search for decoy-network lure placement; and (4) tabular Q-learning guarded by a forward-chaining Horn-clause safety shield with backward-chaining proof explanations. Evaluated offline across 15,625 real CyberLab honeypot sessions, a calibrated hybrid benchmark ($N = 2{,}136$), and a five-seed Gymnasium evaluation spanning 17 baseline and ablation variants, DeceptiNet achieves $98.8\%$ early-session macro-F1 by $k = 5$ commands, up to $14.34\times$ depth-4 alpha-beta pruning speedup with exact value equivalence, the highest mean return ($20.27 \pm 1.66$), command capture ($17.37$), and unique MITRE ATT\&CK coverage ($2.73$) among all nine baselines, and strictly zero unblocked safety violations ($0.000$ vs.\ $0.118$/episode under soft-penalty-only RL) with $100\%$ outbound containment.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Adaptive honeypots, cyber deception, neuro-symbolic reinforcement learning, safety shielding, alpha-beta pruning, attacker profiling, MITRE ATT\&CK.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+Honeypots are widely used defensive sensors for observing attacker tactics, techniques, and procedures (TTPs), harvesting credentials, and capturing post-exploitation command sequences~\cite{oosterhof_cowrie}. Conventional low- and medium-interaction honeypots present static banners, static filesystems, and fixed latency profiles. Once automated scanners or skilled human operators detect these artifacts, they terminate sessions prematurely, reducing intelligence yield.
+
+Adaptive honeypots driven by game theory~\cite{wagener2009adaptive} or reinforcement learning (RL)~\cite{dowling2018rl} improve engagement by dynamically altering decoy responses. However, three limitations remain prominent in existing adaptive deception frameworks:
+\begin{enumerate}
+    \item \emph{Homogeneous adversary modeling:} Policies that ignore attacker type and skill apply identical responses to automated credential brute-forcers and deliberate manual explorers.
+    \item \emph{Unverified safety:} Purely reward-driven RL relies on soft negative penalties to discourage dangerous actions; during exploration or distribution shift, unsafe actions can still execute, risking outbound abuse or real-asset exposure~\cite{alshiekh2018shielding}.
+    \item \emph{Opaque action selection:} Black-box Q-tables or neural policies do not explain to defenders \emph{why} a specific decoy persona was selected or blocked.
+\end{enumerate}
+
+To address these gaps, we propose \textbf{DeceptiNet}, an offline, defensive neuro-symbolic deception framework that profiles attackers early in a session, combines adversarial alpha-beta lookahead with tabular RL over five decoy personas, and enforces formal Horn-clause safety invariants with auditable backward-chaining explanations. Our central experimental hypothesis is that integrating behavioral profiling, adversarial lookahead, RL adaptation, and logic-based shielding outperforms any single component across engagement, MITRE ATT\&CK intelligence yield, and verifiable safety.
+
+Our main contributions are:
+\begin{itemize}
+    \item A verified Stage-0 survey of public Cowrie SSH/Telnet datasets and an open, reproducible log-parsing and feature-engineering pipeline evaluated on 15,625 real CyberLab sessions~\cite{sedlar2020cyberlab} plus a transparently disclosed calibrated hybrid benchmark.
+    \item Unsupervised CO4 attacker profiling (PCA, K-Means, DBSCAN, GMM) coupled with leak-free CO3 early-session classification showing that attacker type is identified with $98.8\%$ macro-F1 within the first $k = 5$ commands.
+    \item A CO1 planning layer featuring exact alpha-beta Minimax lookahead (up to $14.34\times$ node reduction at depth 4) and A* decoy-network lure placement ($2.50\times$ fewer node expansions than Dijkstra).
+    \item A plain-Python CO2 forward- and backward-chaining safety shield enforcing five formal safety rules with provably zero unblocked violations, evaluated against 17 baselines and ablations across five fixed random seeds with $95\%$ Student-$t$ confidence intervals and paired Wilcoxon signed-rank tests.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+Medium-interaction SSH and Telnet honeypots such as Cowrie~\cite{oosterhof_cowrie} log structured JSON interaction streams including authentication attempts, shell inputs, file downloads, and TCP forwarding requests. Large longitudinal collections such as the CyberLab Honeynet Dataset~\cite{sedlar2020cyberlab}, IoT-BDA~\cite{trajanovski2021iotbda}, and recent multi-configuration Cowrie deployments~\cite{mikulas2026cowrie} show that internet-facing honeypots receive highly skewed traffic dominated by automated scanning and brute-force attempts alongside rare, high-value interactive intrusions.
+
+Game-theoretic adaptive honeypots~\cite{wagener2009adaptive} modeled defender-attacker interactions to decide whether to block, substitute, or allow commands, while RL-based honeypots~\cite{dowling2018rl} applied Q-learning~\cite{watkins1992qlearning,sutton2018rl} to prolong engagement. Separate from deception, safe RL via formal shielding~\cite{alshiekh2018shielding} interposes a symbolic monitor between policy and environment to override unsafe actions before execution. DeceptiNet bridges these streams by combining unsupervised MITRE ATT\&CK-aligned attacker profiling~\cite{strom2018mitre}, classical alpha-beta game search~\cite{knuth1975alphabeta} and A* pathfinding~\cite{hart1968astar}, tabular RL, and an explainable forward/backward-chaining safety shield.
+
+\section{Public Datasets and Hybrid Calibration}
+\label{sec:data}
+
+Before building models, we audited public SSH/Telnet honeypot datasets across Zenodo, Kaggle, and IEEE DataPort. Table~\ref{tab:datasets} reports strictly verified metadata from each repository listing; unindexed session totals are marked rather than estimated.
+
+\input{tables/table1_datasets}
+
+We selected the CC-BY-4.0 \textbf{CyberLab Honeynet Dataset}~\cite{sedlar2020cyberlab} and downloaded two complete daily archives (\texttt{2019-05-18} and \texttt{2019-05-19}), parsing \textbf{15,625 real SSH sessions} across 71,957 events with zero malformed records skipped. Consistent with real internet telemetry, 99.46\% of sessions ($15{,}540$) perform scanning, authentication probing, or SSH \texttt{direct-tcpip} forwarding without entering shell commands, while only $85$--$86$ sessions ($0.54\%$) execute interactive post-authentication commands (notably directory-probing \texttt{wget} malware droppers and SSH \texttt{authorized\_keys} persistence actors with history evasion).
+
+\textbf{Hybrid Calibration Disclosure:} Following our pre-registered data gate, we evaluate real-only CyberLab clustering and classification directly and construct a transparently documented \textbf{hybrid calibrated dataset} ($N = 2{,}136$) combining 336 real CyberLab sessions (retaining all 86 real interactive sessions with external IPv4 URLs sanitized to \texttt{example.invalid}) with 1,800 seed-fixed synthetic sessions calibrated to observed CyberLab login, timing, command-category, and outbound-request statistics. Both real-only and hybrid results are reported side-by-side throughout.
+
+\section{DeceptiNet Architecture}
+\label{sec:architecture}
+
+Fig.~\ref{fig:pipeline} illustrates DeceptiNet's end-to-end decision pipeline and discovered behavioral clusters in PCA space. Raw Cowrie logs are aggregated into one-row-per-session tables with 25 features capturing login behavior, command counts and uniqueness, session duration, inter-command timing, protocol indicators, outbound forwarding requests, and five MITRE ATT\&CK-aligned command categories: Reconnaissance (\texttt{TA0007}), Ingress Tool Transfer (\texttt{TA0011}), Execution (\texttt{TA0002}), Persistence (\texttt{TA0003}), and Defense Evasion/Cleanup (\texttt{TA0005})~\cite{strom2018mitre}.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig1_pipeline_and_clusters.pdf}
+    \caption{DeceptiNet neuro-symbolic architecture (left) and PCA 2D visualization of the six unsupervised CO4 attacker clusters discovered on the hybrid benchmark (right, $N = 2{,}136$, $k = 6$, silhouette $= 0.4715$).}
+    \label{fig:pipeline}
+\end{figure*}
+
+\subsection{Unsupervised Attacker Profiling (CO4)}
+Heavy-tailed count and duration features are transformed via $\log(1+x)$ and standardized. Principal Component Analysis (PCA) projects active features into a compact subspace retaining $\ge 90\%$ variance (7 PCs capture $91.5\%$ variance on real CyberLab logs). K-Means sweeps candidate cluster counts $k$, selecting $k$ by silhouette score~\cite{rousseeuw1987silhouette} and cross-checking Davies-Bouldin Index (DBI), Gaussian Mixture Model (GMM) agreement via Adjusted Rand Index (ARI), and density-based outlier detection via DBSCAN~\cite{ester1996dbscan}.
+
+\subsection{Early-Session Classification from First $k$ Commands (CO3)}
+To enable persona adaptation early in an active intrusion, our leak-free prefix extractor computes 22 early-session numeric features plus TF-IDF command $n$-grams strictly from pre-command indicators and \texttt{commands[:k]} for $k \in \{3, 5, 10\}$—never accessing post-$k$ duration, downloads, or commands. We compare CART decision trees, Gaussian Naive Bayes, and a compact $(64, 32)$ ReLU MLP under stratified 80/20 splits and 5-fold stratified cross-validation for both attacker type and skill bucket (\texttt{low}, \texttt{medium}, \texttt{high}).
+
+\subsection{PEAS Design, Alpha-Beta Lookahead, and A* Placement (CO1)}
+Table~\ref{tab:peas_rules} summarizes DeceptiNet's PEAS task environment alongside its symbolic safety specification. The defender selects from five decoy personas $\mathcal{A} = \{P_0, \dots, P_4\}$: \texttt{minimal\_banner} ($P_0$), \texttt{weak\_server} ($P_1$), \texttt{realistic\_server} ($P_2$), \texttt{high\_value\_lure} ($P_3$), and \texttt{tarpit} ($P_4$).
+
+\input{tables/table2_peas_and_rules}
+
+Given state $s = (t, \text{skill}, \text{step}, \text{suspicion})$, our depth-limited \texttt{MinimaxPlanner} evaluates alternating defender persona moves and adversary Markov responses up to depth $d$ with discount $\gamma = 0.85$ and persona switch cost $-0.5$. Crucially, because intermediate transitions carry non-zero edge reward $r(s, a, m)$, alpha-beta bounds passed from minimizing attacker nodes to child maximizing defender nodes are rescaled as $\alpha' = (\alpha - r)/\gamma$ and $\beta' = (\beta - r)/\gamma$, guaranteeing exact value equivalence with exhaustive Minimax while pruning redundant branches~\cite{knuth1975alphabeta}. The resulting lookahead vector $V_{\text{AB}}(s, \cdot) \in \mathbb{R}^5$ initializes and biases Q-learning action selection. Complementarily, \texttt{DecoyNetworkAStar} applies A* search~\cite{hart1968astar} with an admissible Euclidean heuristic over a 15-node simulated enterprise topology to identify minimum-cost attacker paths to the lure host and rank choke-point nodes for lure placement.
+
+\subsection{Tabular Reinforcement Learning (CO5)}
+We model adaptive persona selection as a finite-horizon Markov Decision Process (\texttt{HoneypotEnv}) with $N_S = 6 \times 3 \times 3 \times 4 = 216$ discrete states encoding attacker type, skill bucket, step bucket (\texttt{early}, \texttt{mid}, \texttt{late}), and suspicion bucket (\texttt{none}, \texttt{low}, \texttt{medium}, \texttt{high}). Rewards follow a transparent structure: $+1.0$ per attacker command observed, $+2.0$ per newly observed MITRE ATT\&CK category, $-5.0$ upon decoy detection and abandonment, $-0.5$ per persona switch, and $-100.0$ whenever a raw policy attempts a safety rule violation. We train off-policy tabular Q-learning~\cite{watkins1992qlearning} and on-policy SARSA~\cite{sutton2018rl} ($\alpha = 0.15$, $\gamma = 0.95$, $\epsilon: 1.0 \to 0.05$) with lookahead bias weight $w = 2.0$.
+
+\subsection{Logic Safety Shield and Explanations (CO2)}
+Sitting between the RL policy and \texttt{HoneypotEnv}, \texttt{SafetyShield} implements a plain-Python fixed-point forward-chaining Horn-clause engine enforcing all five rules in Table~\ref{tab:peas_rules} ($R_1$--$R_5$). Whenever a proposed persona $P$ triggers \texttt{forbid(P)} or \texttt{forbid\_switch}, the shield deterministically overrides $P$ to a verified-safe fallback (holding the safe current persona on \texttt{forbid\_switch}, or falling back to $P_2$/$P_0$), blocks any outbound forwarding attempt (\texttt{block\_outbound}), and appends the complete derivation trace to an audit log. A companion SLDNF-style backward-chaining prover answers defender \emph{why}-queries (\emph{``Why was persona $X$ blocked or chosen?''}) by reconstructing a human-readable proof tree from goal literals back to ground session facts.
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+All experiments run deterministically on CPU with fixed random seeds. Stage 8 benchmarks 17 variants across \textbf{five seeds} $\{42, 101, 202, 303, 404\}$ with 2,500 training episodes and 300 disjoint held-out evaluation episodes per seed ($\text{eval\_seed} = 100000 + 1000 \times \text{seed}$):
+\begin{itemize}
+    \item \textbf{Nine Section 12 Baselines (all shielded):} \texttt{Full\_DeceptiNet}, \texttt{SARSA\_DeceptiNet}, \texttt{RuleBasedPolicy} (hand-crafted persona per attacker type), five fixed personas ($P_0$--$P_4$), and \texttt{RandomPolicy}.
+    \item \textbf{Five Component Ablations:} removing CO4/CO3 profiling (\texttt{Ablation\_No\_Profiling}, collapsing the state to 12 step/suspicion bins), removing CO1 Minimax lookahead (\texttt{Ablation\_No\_Minimax}), removing the shield (\texttt{Ablation\_No\_Shield}), replacing hard overrides with a soft $-100$ reward penalty only (\texttt{Ablation\_Soft\_Penalty\_Only}), and removing RL (\texttt{Ablation\_No\_RL\_MinimaxOnly}).
+    \item \textbf{Three Early-$k$ Classifier Sensitivity Variants:} propagating Stage 3 empirical classification error rates ($\text{profile\_noise} = 1 - \text{Acc}(k)$) into \texttt{Full\_DeceptiNet} for $k \in \{3, 5, 10\}$.
+\end{itemize}
+We report means with $95\%$ Student-$t$ confidence intervals and two-sided paired Wilcoxon signed-rank $p$-values against \texttt{Full\_DeceptiNet}. Note that for $n = 5$ paired seeds, the minimum attainable two-sided Wilcoxon $p$-value is $2 / 2^5 = 0.0625$ (indicating a consistent directional win across all $5/5$ seeds).
+
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Attacker Behavior Profiling (CO4)}
+Table~\ref{tab:clustering} reports both real-only CyberLab and hybrid CO4 profiling. On the raw 15,625 real sessions, pure silhouette peaks at $k = 2$ ($0.9469$, DBI $= 0.8318$, GMM ARI $= 0.9941$, 12 DBSCAN outliers), reflecting the sharp separation between zero-command scanners/probers and interactive attackers; a secondary peak at $k = 7$ (silhouette $= 0.8042$, DBI $= 0.3989$) further resolves credential bots, port scanners, brute-forcers, long-lived SSH outbound tunnelers, droppers, and persistence actors. On the calibrated hybrid benchmark ($N = 2{,}136$), K-Means automatically selects $k = 6$ (silhouette $= 0.4715$), cleanly separating recon scanners, persistence actors, auth probers, malware droppers, manual explorers, and brute-forcers.
+
+\input{tables/table3_clustering_profiles}
+
+\subsection{Early-Session Classification vs.\ Prefix $k$ (CO3)}
+Table~\ref{tab:classifier_vs_k} and Fig.~\ref{fig:classifier} demonstrate how classification improves with prefix length $k$. At $k = 3$, overlapping initial reconnaissance commands (\texttt{uname -a}, \texttt{id}, \texttt{cd /tmp}) create genuine ambiguity (hybrid type accuracy $86.0\%$--$93.7\%$), whereas by $k = 5$ all three classifiers jump to $98.4\%$--$98.8\%$ accuracy ($98.3\%$--$98.8\%$ macro-F1), essentially saturating $k = 10$ ($99.1\%$ CART). Skill prediction is more stochastic, climbing from $63.6\%$--$71.0\%$ macro-F1 at $k = 3$ to $72.4\%$ (MLP) at $k = 10$. On real-only CyberLab sessions, CART reaches $99.2\%$ accuracy and $83.2\%$ macro-F1 at $k = 5$.
+
+\input{tables/table4_classifier_vs_k}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig2_classifier_vs_k.pdf}
+    \caption{Early-session classification accuracy and macro-F1 versus command prefix length $k \in \{3, 5, 10\}$ for CART, Naive Bayes, and MLP across hybrid attacker type, hybrid skill bucket, and real-only CyberLab splits.}
+    \label{fig:classifier}
+\end{figure*}
+
+\subsection{Alpha-Beta Pruning Speedup and A* Placement (CO1)}
+Table~\ref{tab:planner_pruning} and Fig.~\ref{fig:planner} confirm exact value equivalence ($\max|\Delta V| = 0.0$ across all depths $d = 1..4$) while alpha-beta pruning cuts node expansions by $52.5\%$ at $d = 2$ ($2.10\times$), $83.8\%$ at $d = 3$ ($6.18\times$), and $93.0\%$ at $d = 4$ ($14.34\times$ node speedup, $14.93\times$ wall-time speedup). On the 15-node decoy network, A* recovers the exact optimal attacker path (\texttt{dmz\_gateway} $\to$ \texttt{dmz\_ssh\_bastion} $\to$ \texttt{ssh\_jump\_host} $\to$ \texttt{ad\_controller} $\to$ \texttt{high\_value\_lure}, cost $9.89$) while expanding only 6 nodes versus 15 for both Dijkstra and BFS (which finds a suboptimal path of cost $16.85$), identifying \texttt{ssh\_jump\_host} ($0.8121$), \texttt{dmz\_ssh\_bastion} ($0.7366$), and \texttt{ad\_controller} ($0.6644$) as the top lure choke points.
+
+\input{tables/table5_planner_pruning}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig3_planner_pruning_astar.pdf}
+    \caption{Left: Plain Minimax versus Alpha-Beta node expansions and pruning speedup across lookahead depths $d = 1..4$ ($\max|\Delta V| = 0.0$). Right: 15-node enterprise decoy network with A* minimum-cost attacker path and ranked lure choke points.}
+    \label{fig:planner}
+\end{figure*}
+
+\subsection{Multi-Seed RL Baselines (Stage 8)}
+Fig.~\ref{fig:learning} shows the five-seed moving-average learning curves, and Table~\ref{tab:baselines} with Fig.~\ref{fig:baselines} summarizes held-out evaluation performance across all nine baselines. \texttt{Full\_DeceptiNet} achieves the highest mean episode reward ($20.27 \pm 1.66$), highest command capture ($17.37 \pm 1.10$), and highest MITRE ATT\&CK technique coverage ($2.73 \pm 0.08$) among all baselines—outperforming \texttt{RandomPolicy} ($-84.01$), every static persona (best fixed $P_2 = 18.89$, $P_3 = -131.10$ due to repeated unsafe lure attempts caught by the shield), \texttt{SARSA\_DeceptiNet} ($16.16$, $5/5$ seeds, $p = 0.0625$), and the hand-crafted \texttt{RuleBasedPolicy} ($17.79$, $+2.48$ reward and $+1.01$ commands). Every shielded baseline records strictly $0.000$ unblocked safety violations and $100\%$ outbound blocking.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{fig4_learning_curves.pdf}
+    \caption{Five-seed 100-episode moving-average training returns ($\pm 95\%$ Student-$t$ CI) comparing \texttt{Full\_DeceptiNet}, \texttt{SARSA\_DeceptiNet}, and ablated RL variants.}
+    \label{fig:learning}
+\end{figure}
+
+\input{tables/table6_baselines}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig5_baseline_comparison.pdf}
+    \caption{Five-seed baseline comparison (mean $\pm 95\%$ Student-$t$ CI) across episode return, attacker commands captured, and unique MITRE ATT\&CK categories observed.}
+    \label{fig:baselines}
+\end{figure*}
+
+\subsection{Component Ablations and Safety Verification}
+Table~\ref{tab:ablations} and Fig.~\ref{fig:ablations} isolate each architectural contribution:
+\begin{enumerate}
+    \item \textbf{Profiling matters:} Removing CO4/CO3 profiling (\texttt{Ablation\_No\_Profiling}) reduces reward by $5.92$ points ($14.35 \pm 2.69$), commands by $5.65$, and MITRE techniques by $0.46$ ($5/5$ seeds, $p = 0.0625$).
+    \item \textbf{Lookahead matters:} Removing alpha-beta biasing (\texttt{Ablation\_No\_Minimax}) lowers reward by $4.13$ points ($16.14 \pm 4.69$) and raises variance and decoy detection ($0.192$ vs.\ $0.159$, $5/5$ seeds, $p = 0.0625$).
+    \item \textbf{Hard logic shielding beats soft penalties:} Both \texttt{Ablation\_No\_Shield} and \texttt{Ablation\_Soft\_Penalty\_Only} collapse to $-3.60 \pm 1.60$ reward while allowing $0.118$ unblocked safety violations per episode and blocking $0\%$ of outbound attempts—demonstrating that a soft $-100$ reward penalty cannot guarantee zero violations or contain outbound pivoting during RL operation.
+    \item \textbf{Model-exact Minimax vs.\ model-free RL (honest comparison):} \texttt{Ablation\_No\_RL\_MinimaxOnly} achieves $22.87 \pm 1.15$ because it queries the simulator's exact analytical Markov transition model directly. In deployment where true attacker transition parameters are unknown or drift over time, pure lookahead suffers model mismatch, whereas \texttt{Full\_DeceptiNet} combines lookahead priors with model-free Q-learning adaptation to close most of the gap to the model-exact oracle ($20.27$ vs.\ $22.87$).
+    \item \textbf{Early-$k$ robustness:} Propagating empirical CO3 error rates at $k = 10$ ($0.93\%$ error, return $20.42$), $k = 5$ ($1.17\%$ error, return $17.51$), and $k = 3$ ($6.31\%$ error, return $18.98$) preserves strong engagement and $0.000$ unblocked violations across all $k$, confirming that the safety shield maintains hard invariants even under imperfect early classification.
+\end{enumerate}
+
+\input{tables/table7_ablations}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{fig6_ablations_and_safety.pdf}
+    \caption{Section 13 ablation study (five seeds, mean $\pm 95\%$ CI): component return impact (left), attempted versus unblocked safety violations highlighting hard shielding versus soft penalties (center), and downstream sensitivity to Stage 3 early-prefix error rates across $k \in \{3, 5, 10\}$ (right).}
+    \label{fig:ablations}
+\end{figure*}
+
+\section{Ethical Considerations and Limitations}
+\label{sec:limitations}
+
+This research is strictly defensive: no exploit payloads, scanning tools, or live internet-exposed honeypots were built or executed. All real telemetry comes from pseudonymized CC-BY-4.0 CyberLab archives, and any external IPv4 URLs inside logged commands were sanitized to \texttt{example.invalid}. Two limitations should be noted for future work. First, because 99.46\% of raw two-day CyberLab traffic is non-interactive, our multi-class post-auth evaluation relies on a transparently calibrated hybrid dataset; ingesting multi-week slices from larger multi-configuration archives~\cite{mikulas2026cowrie} will further enrich real interactive support. Second, our tabular state space and discrete Markov simulator abstract away raw shell semantics; extending DeceptiNet with function approximation (e.g., shielded PPO) and live Cowrie replay sandboxes is a natural next step.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We introduced \textbf{DeceptiNet}, a neuro-symbolic adaptive honeypot framework integrating unsupervised attacker profiling, leak-free early-session classification, exact alpha-beta Minimax lookahead, A* lure placement, tabular Q-learning, and a forward/backward-chaining Horn-clause safety shield. Across 15,625 real CyberLab sessions, a calibrated hybrid benchmark, and five-seed Gymnasium evaluations covering 17 baselines and ablations, DeceptiNet delivers top baseline engagement ($20.27 \pm 1.66$ reward, $17.37$ commands, $2.73$ MITRE categories), $98.8\%$ attacker-type macro-F1 by $k = 5$ commands, $14.34\times$ depth-4 pruning speedup, and strictly zero unblocked safety violations with auditable symbolic explanations.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
